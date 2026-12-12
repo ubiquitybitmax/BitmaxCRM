@@ -46,6 +46,10 @@ function csrfCookieGuard(req, _res, next) {
 }
 function createApp() {
     const app = (0, express_1.default)();
+    if (process.env.RENDER === 'true') {
+        // Render adds one proxy hop; ignore forwarded headers in direct/local runs.
+        app.set('trust proxy', 1);
+    }
     app.set('etag', false);
     app.use((0, helmet_1.default)());
     app.use((0, cors_1.default)(cors_2.corsOptions));
