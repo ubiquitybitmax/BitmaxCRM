@@ -15,8 +15,9 @@ async function bootstrap() {
     const app = (0, app_1.createApp)();
     const httpServer = http_1.default.createServer(app);
     (0, socket_1.createSocketServer)(httpServer);
-    httpServer.listen(env_1.env.port, () => {
-        console.log(`Server listening on port ${env_1.env.port} (${env_1.env.nodeEnv})`);
+    const PORT = env_1.env.port;
+    httpServer.listen(PORT, '0.0.0.0', () => {
+        console.log(`Server running on port ${PORT}`);
     });
     const shutdown = async (signal) => {
         console.log(`${signal} received, shutting down...`);

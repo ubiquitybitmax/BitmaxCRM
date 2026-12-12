@@ -12,7 +12,7 @@ function getAccessCookieOptions() {
     return {
         httpOnly: true,
         secure: env_1.env.nodeEnv === 'production',
-        sameSite: 'lax',
+        sameSite: env_1.env.nodeEnv === 'production' ? 'none' : 'lax',
         path: '/',
         maxAge: exports.ACCESS_COOKIE_MAX_AGE_MS,
     };
@@ -21,7 +21,7 @@ function getRefreshCookieOptions() {
     return {
         httpOnly: true,
         secure: env_1.env.nodeEnv === 'production',
-        sameSite: 'lax',
+        sameSite: env_1.env.nodeEnv === 'production' ? 'none' : 'lax',
         path: '/api/auth',
         maxAge: exports.REFRESH_COOKIE_MAX_AGE_MS,
     };

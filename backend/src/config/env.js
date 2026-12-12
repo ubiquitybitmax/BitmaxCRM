@@ -12,9 +12,22 @@ const parseUrlList = (value) => (value || '')
     .split(',')
     .map((url) => url.trim())
     .filter(Boolean);
+const normalizeOrigin = (value) => new URL(value).origin;
+const nodeEnv = process.env.NODE_ENV || 'development';
+const productionClientOrigin = 'https://bitmaxcrm-frontend.vercel.app';
+const developmentClientOrigins = nodeEnv === 'production'
+    ? []
+    : ['http://localhost:5173', 'http://localhost:3000'];
+const configuredClientUrls = parseUrlList(process.env.CLIENT_URL)
+    .map(normalizeOrigin)
+    .filter((url) => nodeEnv !== 'production' || !/^http:\/\/localhost(?::\d+)?$/.test(url));
 exports.env = {
-    nodeEnv: process.env.NODE_ENV || 'development',
+    nodeEnv,
     port: Number(process.env.PORT || 5000),
+    dnsServers: (process.env.DNS_SERVERS || '')
+        .split(',')
+        .map((server) => server.trim())
+        .filter(Boolean),
     mongodbUri: process.env.MONGODB_URI || 'mongodb://localhost:27017/crm-bitmax',
     redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
     jwtSecret: fallbackSecret,
@@ -22,10 +35,11 @@ exports.env = {
     jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || (fallbackSecret ? `${fallbackSecret}_refresh` : ''),
     jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
     jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '15d',
-    clientUrls: (process.env.CLIENT_URL || 'http://localhost:5173,http://localhost:3000')
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean),
+    clientUrls: [...new Set([
+        productionClientOrigin,
+        ...developmentClientOrigins,
+        ...configuredClientUrls,
+    ].map(normalizeOrigin))],
     email: {
         provider: (process.env.EMAIL_PROVIDER || '').trim().toLowerCase(),
         fromEmail: process.env.EMAIL_FROM || process.env.SMTP_USER || '',

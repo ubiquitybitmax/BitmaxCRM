@@ -1,7 +1,7 @@
 "use strict";
 
 const { Server } = require("socket.io");
-const { env } = require("./env");
+const { corsOptions } = require("./cors");
 const { ACCESS_COOKIE_NAME } = require("../utils/cookies");
 const { verifyAccessToken } = require("../utils/jwt");
 const { User } = require("../modules/users/user.model");
@@ -506,10 +506,7 @@ function attachConversationHandlers(socket, io = socketServer) {
 
 function createSocketServer(httpServer) {
   socketServer = new Server(httpServer, {
-    cors: {
-      origin: env.clientUrls,
-      credentials: true,
-    },
+    cors: corsOptions,
   });
 
   socketServer.use(async (socket, next) => {
