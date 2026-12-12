@@ -71,20 +71,15 @@ async function createTokenPair(user, existingFamilyId) {
 }
 async function login(input) {
     const normalizedEmail = input.email.trim().toLowerCase();
-    let candidates = [];
+    const userQuery = { email: normalizedEmail };
     if (input.tenantIdentifier) {
         const tenant = await findTenantByIdentifier(input.tenantIdentifier);
         if (!tenant || !tenant.isActive) {
             throw new ApiError_1.ApiError('Invalid email or password', 401);
         }
-        candidates = await user_model_1.User.find({
-            email: normalizedEmail,
-            tenantId: tenant._id,
-        }).select('+password');
+        userQuery.tenantId = tenant._id;
     }
-    else {
-        candidates = await user_model_1.User.find({ email: normalizedEmail }).select('+password');
-    }
+    const candidates = await user_model_1.User.find(userQuery).select('+password');
     if (!candidates.length) {
         throw new ApiError_1.ApiError('Invalid email or password', 401);
     }

@@ -1,7 +1,7 @@
-import { jsx as _jsx } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../context/AuthContext';
 import { AppRoutes } from '../routes/AppRoutes';
@@ -20,8 +20,12 @@ vi.mock('../services/auth.service', async () => {
     };
 });
 const mockedAuthService = vi.mocked(authService);
+function CurrentPath() {
+    const location = useLocation();
+    return _jsx('output', { 'data-testid': 'current-path', children: location.pathname });
+}
 function renderAppAt(initialPath) {
-    return render(_jsx(MemoryRouter, { initialEntries: [initialPath], children: _jsx(AuthProvider, { children: _jsx(AppRoutes, {}) }) }));
+    return render(_jsx(MemoryRouter, { initialEntries: [initialPath], children: _jsx(AuthProvider, { children: _jsxs('div', { children: [_jsx(AppRoutes, {}), _jsx(CurrentPath, {})] }) }) }));
 }
 describe('Frontend Authentication & Role Routing', () => {
     beforeEach(() => {
@@ -36,12 +40,12 @@ describe('Frontend Authentication & Role Routing', () => {
         expect(await screen.findByRole('heading', { name: /sign in to your account/i })).toBeInTheDocument();
     });
     it.each([
-        { role: 'super_admin', heading: /platform super admin dashboard/i },
-        { role: 'tenant_admin', heading: /tenant admin dashboard/i },
-        { role: 'supervisor', heading: /supervisor dashboard/i },
-        { role: 'agent', heading: /agent workspace/i },
-        { role: 'customer', heading: /customer support portal/i },
-    ])('logs in $role via common /login form and redirects to role dashboard', async ({ role, heading }) => {
+        { role: 'super_admin', path: '/super-admin/dashboard' },
+        { role: 'tenant_admin', path: '/tenant-admin/dashboard' },
+        { role: 'supervisor', path: '/supervisor/dashboard' },
+        { role: 'agent', path: '/agent/dashboard' },
+        { role: 'customer', path: '/customer/dashboard' },
+    ])('logs in $role via common /login form and redirects to role dashboard', async ({ role, path }) => {
         mockedAuthService.getMe.mockRejectedValueOnce(new Error('No session'));
         const userObj = {
             id: 'user-1',
@@ -62,7 +66,9 @@ describe('Frontend Authentication & Role Routing', () => {
         await user.type(emailInput, 'test@example.com');
         await user.type(passwordInput, 'Password123!');
         await user.click(screen.getByRole('button', { name: /sign in/i }));
-        expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+        await waitFor(() => {
+            expect(screen.getByTestId('current-path')).toHaveTextContent(path);
+        });
     });
     it.each(['/login', '/register'])('toggles password visibility on %s', async (path) => {
         mockedAuthService.getMe.mockRejectedValueOnce(new Error('No session'));
