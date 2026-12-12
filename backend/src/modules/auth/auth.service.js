@@ -71,15 +71,7 @@ async function createTokenPair(user, existingFamilyId) {
 }
 async function login(input) {
     const normalizedEmail = input.email.trim().toLowerCase();
-    const userQuery = { email: normalizedEmail };
-    if (input.tenantIdentifier) {
-        const tenant = await findTenantByIdentifier(input.tenantIdentifier);
-        if (!tenant || !tenant.isActive) {
-            throw new ApiError_1.ApiError('Invalid email or password', 401);
-        }
-        userQuery.tenantId = tenant._id;
-    }
-    const candidates = await user_model_1.User.find(userQuery).select('+password');
+    const candidates = await user_model_1.User.find({ email: normalizedEmail }).select('+password');
     if (!candidates.length) {
         throw new ApiError_1.ApiError('Invalid email or password', 401);
     }
@@ -94,17 +86,11 @@ async function login(input) {
         throw new ApiError_1.ApiError('Invalid email or password', 401);
     }
     if (passwordMatches.length > 1) {
-        throw new ApiError_1.ApiError('Multiple accounts found with this email across tenants. Please provide your company identifier.', 400);
+        throw new ApiError_1.ApiError('Invalid email or password', 401);
     }
     const user = passwordMatches[0];
     if (!user.isActive) {
         throw new ApiError_1.ApiError('Your account has been deactivated', 403);
-    }
-    if (user.role !== user_model_1.UserRole.SUPER_ADMIN) {
-        const tenant = await tenant_model_1.Tenant.findById(user.tenantId);
-        if (!tenant || !tenant.isActive) {
-            throw new ApiError_1.ApiError('Your organization account is inactive', 403);
-        }
     }
     const { accessToken, refreshToken } = await createTokenPair(user);
     return {

@@ -8,7 +8,6 @@ const zod_1 = require("zod");
 const loginSchema = zod_1.z.object({
     email: zod_1.z.string().trim().min(1, 'Email is required').email('Please provide a valid email address'),
     password: zod_1.z.string().min(6, 'Password must be at least 6 characters long'),
-    tenantIdentifier: zod_1.z.string().trim().min(1, 'Tenant identifier cannot be empty').optional(),
 });
 const registerCustomerSchema = zod_1.z.object({
     name: zod_1.z.string().trim().min(1, 'Name is required'),

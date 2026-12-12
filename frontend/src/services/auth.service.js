@@ -77,9 +77,6 @@ export const authService = {
             email: credentials.email.trim(),
             password: credentials.password,
         };
-        if (credentials.tenantIdentifier?.trim()) {
-            body.tenantIdentifier = credentials.tenantIdentifier.trim();
-        }
         return apiRequest('/auth/login', {
             method: 'POST',
             body: JSON.stringify(body),

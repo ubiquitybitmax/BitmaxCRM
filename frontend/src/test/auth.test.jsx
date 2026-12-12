@@ -69,6 +69,10 @@ describe('Frontend Authentication & Role Routing', () => {
         await waitFor(() => {
             expect(screen.getByTestId('current-path')).toHaveTextContent(path);
         });
+        expect(mockedAuthService.login).toHaveBeenCalledWith({
+            email: 'test@example.com',
+            password: 'Password123!',
+        });
     });
     it.each(['/login', '/register'])('toggles password visibility on %s', async (path) => {
         mockedAuthService.getMe.mockRejectedValueOnce(new Error('No session'));
@@ -103,6 +107,14 @@ describe('Frontend Authentication & Role Routing', () => {
             });
         });
         expect(await screen.findByRole('heading', { name: /sign in to your account/i })).toBeInTheDocument();
+    });
+    it('does not ask for a company identifier when logging in', async () => {
+        mockedAuthService.getMe.mockRejectedValueOnce(new Error('No session'));
+        renderAppAt('/login');
+
+        await screen.findByLabelText(/email address/i);
+        expect(screen.queryByLabelText(/company identifier/i)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /belong to multiple companies/i })).not.toBeInTheDocument();
     });
     it('blocks unauthorized role access and redirects agent from /superadmin to /agent', async () => {
         mockedAuthService.getMe.mockResolvedValueOnce({
