@@ -3,7 +3,7 @@ import { Loading } from '../../components/common/Loading';
 import { EmptyState } from '../../components/common/EmptyState';
 import { superAdminService } from '../../services/support.service';
 import { useWorkspaceRevision } from '../../hooks/useWorkspaceRevision';
-import { FiBriefcase, FiCheckCircle, FiClock, FiHeadphones, FiMail, FiShield } from 'react-icons/fi';
+import { FiActivity, FiCheckCircle, FiClock, FiDatabase, FiMail, FiShield } from 'react-icons/fi';
 
 function formatUptime(seconds = 0) {
   const minutes = Math.floor((Number(seconds) || 0) / 60);
@@ -63,18 +63,18 @@ export function PlatformSettings() {
 
   const healthServices = settings ? [
     {
-      label: 'Agents',
-      value: 'Available',
-      detail: 'All agents are working',
+      label: 'Platform API',
+      value: 'Connected',
+      detail: 'Platform settings endpoint responded successfully',
       healthy: true,
-      icon: <FiHeadphones />,
+      icon: <FiActivity />,
     },
     {
-      label: 'Tenants',
-      value: 'Active',
-      detail: 'All tenants are active',
-      healthy: true,
-      icon: <FiBriefcase />,
+      label: 'Database',
+      value: settings.databaseConnected ? 'Connected' : 'Unavailable',
+      detail: settings.databaseConnected ? 'Database connection is active' : 'Database connection is unavailable',
+      healthy: settings.databaseConnected,
+      icon: <FiDatabase />,
     },
     {
       label: 'Email delivery',
@@ -165,10 +165,20 @@ export function PlatformSettings() {
                 </div>
                 <small>Choose between 5 and 60 minutes.</small>
               </div>
-              <button className="btn-primary platform-save-button" type="submit" disabled={saving}>
-                <FiCheckCircle aria-hidden="true" />
-                {saving ? 'Saving…' : 'Save configuration'}
-              </button>
+              <div className="platform-config-actions">
+                <button className="btn-primary platform-save-button" type="submit" disabled={saving}>
+                  <FiCheckCircle aria-hidden="true" />
+                  {saving ? 'Saving…' : 'Save configuration'}
+                </button>
+                <button
+                  className="btn-secondary platform-cancel-button"
+                  type="button"
+                  disabled={saving || !settings}
+                  onClick={() => setSupportDuration(String(settings.supportAccessDurationMinutes || 30))}
+                >
+                  Cancel
+                </button>
+              </div>
             </form>
           </section>
         </>

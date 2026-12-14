@@ -7,6 +7,7 @@ const services = vi.hoisted(() => ({
   createCompany: vi.fn(),
   company: vi.fn(),
   companyUsers: vi.fn(),
+  activity: vi.fn(),
   updateCompanyStatus: vi.fn(),
   updateCompany: vi.fn(),
   createCompanyAdmin: vi.fn(),
@@ -133,6 +134,16 @@ describe('super-admin company workspace', () => {
         },
       ],
     });
+    services.activity.mockResolvedValue({
+      activity: [{
+        id: 'activity-1',
+        type: 'company_created',
+        at: '2026-12-08T10:00:00.000Z',
+        tenant: 'Example Company',
+        actor: 'Platform Administrator',
+        detail: 'Company created',
+      }],
+    });
     services.updateCompanyFeatures.mockResolvedValue({
       features: { agentAssignment: false, supervisorCreation: true },
     });
@@ -175,5 +186,9 @@ describe('super-admin company workspace', () => {
       { agentAssignment: false },
     ));
     expect(screen.getByRole('checkbox', { name: /Agent creation/ })).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Company activity' }));
+    expect(await screen.findByText('Company created')).toBeInTheDocument();
+    expect(screen.getByText('Platform Administrator')).toBeInTheDocument();
   });
 });

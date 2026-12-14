@@ -30,6 +30,17 @@ function auditEntry() {
 }
 
 describe("super-admin company management", () => {
+  it("returns platform health settings without an SMTP helper lookup error", async () => {
+    const result = await invoke(controller.getSettings, {});
+
+    expect(result.statusCode).toBe(200);
+    expect(result.body.settings).toEqual(expect.objectContaining({
+      databaseConnected: false,
+      emailDeliveryConfigured: expect.any(Boolean),
+      supportAccessDurationMinutes: 30,
+    }));
+  });
+
   it("creates independent companies with unique generated slugs and requested status", async () => {
     const existingSlugs = new Set();
     vi.spyOn(Tenant, "exists").mockImplementation(async ({ slug }) => (

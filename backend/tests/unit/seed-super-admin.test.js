@@ -1,12 +1,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { createOrUpdateSuperAdmin } = require("../../src/scripts/seedSuperAdmin.js");
+const {
+  createOrUpdateSuperAdmin,
+  getSeedCredentials,
+} = require("../../src/scripts/seedSuperAdmin.js");
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe("super-admin seeding", () => {
+  it("reports missing platform-admin environment variable names without exposing values", () => {
+    expect(() => getSeedCredentials("PLATFORM_ADMIN", {})).toThrow(
+      "PLATFORM_ADMIN_NAME, PLATFORM_ADMIN_EMAIL, and PLATFORM_ADMIN_PASSWORD must be set",
+    );
+  });
+
+  it("normalizes platform-admin credentials from the configured environment prefix", () => {
+    expect(getSeedCredentials("PLATFORM_ADMIN", {
+      PLATFORM_ADMIN_NAME: "  Platform Admin 1 ",
+      PLATFORM_ADMIN_EMAIL: " PlatformAdmin1@Example.com ",
+      PLATFORM_ADMIN_PASSWORD: "safe-test-password",
+    })).toEqual({
+      name: "Platform Admin 1",
+      email: "platformadmin1@example.com",
+      password: "safe-test-password",
+    });
+  });
+
   it("creates a super-admin with a normalized email and hashed password", async () => {
     const User = {
       findOne: vi.fn().mockResolvedValue(null),

@@ -1,5 +1,11 @@
 
-"use strict";
+require("dotenv").config();
+
+const { connectDB, disconnectDB } = require("../config/db");
+const { User, UserRole } = require("../modules/users/user.model");
+const { Team } = require("../modules/teams/team.model");
+const { Tenant } = require("../modules/tenants/tenant.model");
+const { hashPassword } = require("../utils/password");
 
 function requiredEnv(name) {
   const value = process.env[name]?.trim();
@@ -17,11 +23,7 @@ async function createStaffAccount({
   password,
   role,
   tenantId,
-  User,
-  hashPassword,
-  updateExistingAccount = false,
 }) {
-  const normalizedName = name.trim();
   const normalizedEmail = email.toLowerCase().trim();
 
   if (password.length < 12) {
@@ -40,22 +42,14 @@ async function createStaffAccount({
       );
     }
 
-    if (!updateExistingAccount) {
-      console.log(`Already exists: ${role} (${normalizedEmail})`);
-      return "existing";
-    }
-
-    existing.name = normalizedName;
-    existing.password = await hashPassword(password);
-    await existing.save();
-    console.log(`Updated: ${role} (${normalizedEmail})`);
-    return "updated";
+    console.log(`Already exists: ${role} (${normalizedEmail})`);
+    return;
   }
 
   const hashedPassword = await hashPassword(password);
 
   await User.create({
-    name: normalizedName,
+    name,
     email: normalizedEmail,
     password: hashedPassword,
     role,
@@ -64,12 +58,11 @@ async function createStaffAccount({
   });
 
   console.log(`Created: ${role} (${normalizedEmail})`);
-  return "created";
 }
 
-async function ensureSupervisorTeam({ tenantId, supervisorEmail, User, Team, UserRole }) {
+async function ensureSupervisorTeam(tenantId) {
   const supervisor = await User.findOne({
-    email: supervisorEmail.toLowerCase().trim(),
+    email: requiredEnv("SUPERVISOR_EMAIL").toLowerCase().trim(),
     tenantId,
     role: UserRole.SUPERVISOR,
     isActive: true,
@@ -104,13 +97,6 @@ async function ensureSupervisorTeam({ tenantId, supervisorEmail, User, Team, Use
 }
 
 async function seedStaffAccounts() {
-  require("dotenv").config();
-
-  const { connectDB, disconnectDB } = require("../config/db");
-  const { User, UserRole } = require("../modules/users/user.model");
-  const { Team } = require("../modules/teams/team.model");
-  const { Tenant } = require("../modules/tenants/tenant.model");
-  const { hashPassword } = require("../utils/password");
   let exitCode = 0;
 
   try {
@@ -138,17 +124,8 @@ async function seedStaffAccounts() {
       console.log(`Using existing company: ${tenant.name}`);
     }
 
-    const upsertStaffAccount = (account) =>
-      createStaffAccount({
-        ...account,
-        User,
-        hashPassword,
-        updateExistingAccount:
-          account.role === UserRole.SUPERVISOR || account.role === UserRole.AGENT,
-      });
-
     // 1. Global Platform Super Admin.
-    await upsertStaffAccount({
+    await createStaffAccount({
       name: requiredEnv("SUPER_ADMIN_NAME"),
       email: requiredEnv("SUPER_ADMIN_EMAIL"),
       password: requiredEnv("SUPER_ADMIN_PASSWORD"),
@@ -157,7 +134,7 @@ async function seedStaffAccounts() {
     });
 
     // 2. Tenant Admin.
-    await upsertStaffAccount({
+    await createStaffAccount({
       name: requiredEnv("TENANT_ADMIN_NAME"),
       email: requiredEnv("TENANT_ADMIN_EMAIL"),
       password: requiredEnv("TENANT_ADMIN_PASSWORD"),
@@ -166,7 +143,7 @@ async function seedStaffAccounts() {
     });
 
     // 3. Supervisor.
-    await upsertStaffAccount({
+    await createStaffAccount({
       name: requiredEnv("SUPERVISOR_NAME"),
       email: requiredEnv("SUPERVISOR_EMAIL"),
       password: requiredEnv("SUPERVISOR_PASSWORD"),
@@ -175,7 +152,7 @@ async function seedStaffAccounts() {
     });
 
     // 4. Agent.
-    await upsertStaffAccount({
+    await createStaffAccount({
       name: requiredEnv("AGENT_NAME"),
       email: requiredEnv("AGENT_EMAIL"),
       password: requiredEnv("AGENT_PASSWORD"),
@@ -183,13 +160,7 @@ async function seedStaffAccounts() {
       tenantId: tenant._id,
     });
 
-    await ensureSupervisorTeam({
-      tenantId: tenant._id,
-      supervisorEmail: requiredEnv("SUPERVISOR_EMAIL"),
-      User,
-      Team,
-      UserRole,
-    });
+    await ensureSupervisorTeam(tenant._id);
 
     console.log("\nStaff account seeding completed.");
   } catch (error) {
@@ -204,8 +175,4 @@ async function seedStaffAccounts() {
   }
 }
 
-module.exports = { createStaffAccount, seedStaffAccounts };
-
-if (require.main === module) {
-  void seedStaffAccounts();
-}
+seedStaffAccounts();

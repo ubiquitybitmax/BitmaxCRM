@@ -1,5 +1,12 @@
 import { useState } from 'react';
 
+function searchableValue(value) {
+  if (value === null || value === undefined) return '';
+  if (Array.isArray(value)) return value.map(searchableValue).join(' ');
+  if (typeof value === 'object') return Object.values(value).map(searchableValue).join(' ');
+  return String(value);
+}
+
 export function DataTable({ 
   columns, 
   data, 
@@ -13,7 +20,7 @@ export function DataTable({
   const filteredData = searchable 
     ? data.filter(row => 
         columns.some(col => 
-          String(row[col.key] || '').toLowerCase().includes(searchTerm.toLowerCase())
+          searchableValue(row[col.key]).toLowerCase().includes(searchTerm.trim().toLowerCase())
         )
       )
     : data;
@@ -36,6 +43,7 @@ export function DataTable({
           <input
             type="text"
             placeholder="Search..."
+            aria-label="Search table"
             value={searchTerm}
             onChange={handleSearch}
             className="search-input"

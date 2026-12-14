@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "migrate:ticket-numbers": "node src/scripts/migrateTicketNumbers.js",
     "migrate:supervisor-teams": "node src/scripts/migrateSupervisorTeams.js",
-    "seed:superadmin": "node src-js/scripts/seedSuperAdmin.js",
+    "seed:superadmin": "node src/scripts/seedSuperAdmin.js",
+    "seed:platform-admin": "node src/scripts/seedPlatformAdmin.js",
     "seed:company": "node src-js/scripts/seedCompany.js",
     "seed:staff": "node src/scripts/seedStaffAccounts.js",
     "test": "vitest run"

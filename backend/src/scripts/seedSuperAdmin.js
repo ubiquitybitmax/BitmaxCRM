@@ -1,5 +1,27 @@
 "use strict";
 
+class SeedConfigurationError extends Error {}
+
+function getSeedCredentials(envPrefix, environment = process.env) {
+  const name = environment[`${envPrefix}_NAME`]?.trim();
+  const email = environment[`${envPrefix}_EMAIL`]?.trim().toLowerCase();
+  const password = environment[`${envPrefix}_PASSWORD`];
+
+  if (!name || !email || !password) {
+    throw new SeedConfigurationError(
+      `${envPrefix}_NAME, ${envPrefix}_EMAIL, and ${envPrefix}_PASSWORD must be set`,
+    );
+  }
+  if (!/^\S+@\S+\.\S+$/.test(email)) {
+    throw new SeedConfigurationError(`${envPrefix}_EMAIL must be a valid email address`);
+  }
+  if (password.length < 8) {
+    throw new SeedConfigurationError(`${envPrefix}_PASSWORD must be at least 8 characters long`);
+  }
+
+  return { name, email, password };
+}
+
 async function createOrUpdateSuperAdmin({
   name,
   email,
@@ -55,32 +77,21 @@ async function createOrUpdateSuperAdmin({
   }
 }
 
-async function seedSuperAdmin() {
+async function seedSuperAdmin(envPrefix = "SUPER_ADMIN") {
   require("dotenv").config();
 
   const { connectDB, disconnectDB } = require("../config/db");
   const { User, UserRole } = require("../modules/users/user.model");
   const { hashPassword } = require("../utils/password");
   let exitCode = 0;
+  let databaseConnected = false;
+  const adminLabel = envPrefix === "PLATFORM_ADMIN" ? "Platform Admin" : "Super Admin";
 
   try {
-    const name = process.env.SUPER_ADMIN_NAME?.trim();
-    const email = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
-    const password = process.env.SUPER_ADMIN_PASSWORD;
-
-    if (!name || !email || !password) {
-      throw new Error(
-        "SUPER_ADMIN_NAME, SUPER_ADMIN_EMAIL, and SUPER_ADMIN_PASSWORD must be set",
-      );
-    }
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      throw new Error("SUPER_ADMIN_EMAIL must be a valid email address");
-    }
-    if (password.length < 8) {
-      throw new Error("SUPER_ADMIN_PASSWORD must be at least 8 characters long");
-    }
+    const { name, email, password } = getSeedCredentials(envPrefix);
 
     await connectDB();
+    databaseConnected = true;
     await createOrUpdateSuperAdmin({
       name,
       email,
@@ -90,18 +101,24 @@ async function seedSuperAdmin() {
       hashPassword,
     });
   } catch (error) {
-    const errorType = error instanceof Error ? error.name : "Unknown error";
-    console.error(`Failed to seed Super Admin (${errorType}).`);
+    if (error instanceof SeedConfigurationError) {
+      console.error(error.message);
+    } else {
+      const errorType = error instanceof Error ? error.name : "Unknown error";
+      console.error(`Failed to seed ${adminLabel} (${errorType}).`);
+    }
     exitCode = 1;
   } finally {
-    await disconnectDB();
+    if (databaseConnected) {
+      await disconnectDB();
+    }
     if (exitCode !== 0) {
       process.exitCode = exitCode;
     }
   }
 }
 
-module.exports = { createOrUpdateSuperAdmin, seedSuperAdmin };
+module.exports = { createOrUpdateSuperAdmin, getSeedCredentials, seedSuperAdmin };
 
 if (require.main === module) {
   void seedSuperAdmin();

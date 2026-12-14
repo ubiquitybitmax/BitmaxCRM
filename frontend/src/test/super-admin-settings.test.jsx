@@ -37,10 +37,15 @@ describe('platform settings page', () => {
     render(<PlatformSettings />);
 
     expect(await screen.findByText('Service health')).toBeInTheDocument();
-    expect(screen.getByText('All agents are working')).toBeInTheDocument();
-    expect(screen.getByText('All tenants are active')).toBeInTheDocument();
+    expect(screen.getByText('Platform API')).toBeInTheDocument();
+    expect(screen.getByText('Database connection is active')).toBeInTheDocument();
     expect(screen.getByText('Configured')).toBeInTheDocument();
     expect(screen.getByText('1h 2m')).toBeInTheDocument();
+
+    const durationInput = screen.getByLabelText('Maximum support-session duration');
+    fireEvent.change(durationInput, { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(durationInput).toHaveValue(30);
 
     fireEvent.change(screen.getByLabelText('Maximum support-session duration'), {
       target: { value: '45' },

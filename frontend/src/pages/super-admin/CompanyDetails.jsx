@@ -3,9 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../../components/tables/DataTable';
 import { Loading } from '../../components/common/Loading';
 import { EmptyState } from '../../components/common/EmptyState';
+import { StatCard } from '../../components/common/StatCard';
+import { StatusBadge } from '../../components/common/StatusBadge';
+import { ActivityIcon } from '../../components/common/ActivityIcon';
 import { superAdminService } from '../../services/support.service';
 import { useWorkspaceRevision } from '../../hooks/useWorkspaceRevision';
 import { displayCountOfTwoAsOne } from '../../utils/displayCount';
+import { FiHeadphones, FiTag, FiUser, FiUserCheck, FiUsers } from 'react-icons/fi';
 
 export function CompanyDetails() {
   const [searchParams] = useSearchParams();
@@ -14,10 +18,12 @@ export function CompanyDetails() {
   const [companiesLoading, setCompaniesLoading] = useState(true);
   const [company, setCompany] = useState(null);
   const [companyUsers, setCompanyUsers] = useState([]);
+  const [companyActivity, setCompanyActivity] = useState([]);
   const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [selectedTenantAdminId, setSelectedTenantAdminId] = useState('');
   const [activeTab, setActiveTab] = useState('information');
   const [usersLoading, setUsersLoading] = useState(false);
+  const [activityLoading, setActivityLoading] = useState(false);
   const [companyDraft, setCompanyDraft] = useState({ name: '', slug: '', domain: '' });
   const [adminDraft, setAdminDraft] = useState({ name: '', email: '', password: '' });
   const [createdAdminCredentials, setCreatedAdminCredentials] = useState(null);
@@ -52,6 +58,7 @@ export function CompanyDetails() {
   useEffect(() => {
     setCompany(null);
     setCompanyUsers([]);
+    setCompanyActivity([]);
     setUserRoleFilter('all');
     setSelectedTenantAdminId('');
     setActiveTab('information');
@@ -96,6 +103,22 @@ export function CompanyDetails() {
     });
     return () => { active = false; };
   }, [companyId, revision]);
+
+  useEffect(() => {
+    if (!companyId || !company?.name) return undefined;
+    let active = true;
+    setActivityLoading(true);
+    superAdminService.activity().then((response) => {
+      if (active) {
+        setCompanyActivity((response.activity || []).filter((entry) => entry.tenant === company.name));
+      }
+    }).catch((requestError) => {
+      if (active) setError(requestError.message || 'Unable to load company activity.');
+    }).finally(() => {
+      if (active) setActivityLoading(false);
+    });
+    return () => { active = false; };
+  }, [companyId, company?.name, revision]);
 
   const updateCompanyStatus = async (event, selectedCompany) => {
     event.preventDefault();
@@ -259,9 +282,7 @@ export function CompanyDetails() {
       key: 'status',
       label: 'Status',
       render: (value) => (
-        <span className={`badge ${value === 'active' ? 'badge-success' : 'badge-danger'}`}>
-          {value || 'Unknown'}
-        </span>
+        <StatusBadge>{value || 'Unknown'}</StatusBadge>
       ),
     },
     {
@@ -316,7 +337,7 @@ export function CompanyDetails() {
   ));
 
   return (
-    <div>
+    <div className="workspace-page company-details-page">
       <div className="page-header">
         <h1>Company Details</h1>
         <p>Browse companies and manage each company’s settings and users.</p>
@@ -352,25 +373,30 @@ export function CompanyDetails() {
       ) : company ? (
         <>
           <section className="section">
-            <h2>{company.name}</h2>
-            <p>
-              Identifier: {company.slug}
-              {company.domain ? ` · Domain: ${company.domain}` : ''}
-              {company.createdAt ? ` · Created ${new Date(company.createdAt).toLocaleDateString()}` : ''}
-            </p>
-            <div className="stats-grid">
-              <div><strong>{company.status || (company.isActive ? 'active' : 'suspended')}</strong><span> Status</span></div>
-              <div><strong>{company.tenantAdmins || 0}</strong><span> Tenant admins</span></div>
-              <div><strong>{displayCountOfTwoAsOne(company.agents || 0)}</strong><span> Agents</span></div>
-              <div><strong>{company.supervisors || 0}</strong><span> Supervisors</span></div>
-              <div><strong>{company.customers || 0}</strong><span> Customers</span></div>
-              <div><strong>{company.totalTickets || 0}</strong><span> Tickets</span></div>
+            <div className="company-profile-heading">
+              <span className="company-profile-mark">{(company.name || 'C').slice(0, 1).toUpperCase()}</span>
+              <div>
+                <h2>{company.name}</h2>
+                <p>
+                  {company.slug}{company.domain ? ` · ${company.domain}` : ''}
+                  {company.createdAt ? ` · Created ${new Date(company.createdAt).toLocaleDateString()}` : ''}
+                </p>
+              </div>
+              <StatusBadge>{company.status || (company.isActive ? 'active' : 'suspended')}</StatusBadge>
+            </div>
+            <div className="stats-grid company-stats-grid">
+              <StatCard title="Tenant admins" value={company.tenantAdmins || 0} icon={<FiUserCheck />} color="green" />
+              <StatCard title="Agents" value={displayCountOfTwoAsOne(company.agents || 0)} icon={<FiHeadphones />} color="blue" />
+              <StatCard title="Supervisors" value={company.supervisors || 0} icon={<FiUsers />} color="purple" />
+              <StatCard title="Customers" value={company.customers || 0} icon={<FiUser />} color="yellow" />
+              <StatCard title="Total tickets" value={company.totalTickets || company.tickets || 0} icon={<FiTag />} color="green" />
             </div>
             <div className="company-detail-tabs" role="tablist" aria-label={`${company.name} settings`}>
               {[
                 ['information', 'Company information'],
                 ['admin', 'Create company admin'],
                 ['users', 'Company users'],
+                ['activity', 'Company activity'],
               ].map(([tab, label]) => (
                 <button
                   key={tab}
@@ -618,6 +644,39 @@ export function CompanyDetails() {
                   />
                 )}
               </>
+            )}
+          </section>}
+
+          {activeTab === 'activity' && <section className="section" id="company-detail-panel" role="tabpanel" aria-labelledby="company-tab-activity">
+            <div className="section-header">
+              <div>
+                <h2 className="section-title">Company activity</h2>
+                <p>Recent platform events associated with {company.name}.</p>
+              </div>
+            </div>
+            {activityLoading ? (
+              <Loading message="Loading company activity..." />
+            ) : companyActivity.length ? (
+              <DataTable
+                columns={[
+                  { key: 'at', label: 'Time', render: (value) => value ? new Date(value).toLocaleString() : '—' },
+                  { key: 'actor', label: 'User' },
+                  { key: 'type', label: 'Type', render: (value) => (
+                    <span className="activity-type"><ActivityIcon type={value} />{value?.replaceAll('_', ' ') || 'Activity'}</span>
+                  ) },
+                  { key: 'detail', label: 'Activity', render: (value, entry) => (
+                    <span className="activity-detail-cell">
+                      <span className="activity-detail-icon"><ActivityIcon type={entry.type} /></span>
+                      <span>{value || 'Company activity'}</span>
+                    </span>
+                  ) },
+                ]}
+                data={companyActivity}
+                searchable
+                pagination
+              />
+            ) : (
+              <EmptyState title="No recent company activity" message="Company-related platform events will appear here." />
             )}
           </section>}
         </>

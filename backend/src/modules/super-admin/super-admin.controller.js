@@ -8,7 +8,7 @@ const { User } = require("../users/user.model");
 const { Tenant, DEFAULT_TENANT_FEATURES } = require("../tenants/tenant.model");
 const { Ticket } = require("../tickets/ticket.model");
 const { Message } = require("../conversations/message.model");
-const { getSmtpConfigurationError } = require("../notifications/email-notification.service");
+const { getEmailConfigurationError } = require("../notifications/email-notification.service");
 const { PlatformAuditLog } = require("./platform-audit.model");
 const { PlatformSetting } = require("./platform-setting.model");
 const { SupportAccess } = require("./support-access.model");
@@ -691,7 +691,7 @@ exports.getSettings = asyncHandler(async (_req, res) => {
       environment: env.nodeEnv,
       port: env.port,
       databaseConnected: mongoose.connection.readyState === 1,
-      emailDeliveryConfigured: !getSmtpConfigurationError(),
+      emailDeliveryConfigured: !getEmailConfigurationError(),
       uptimeSeconds: Math.floor(process.uptime()),
       supportAccessDurationMinutes: setting?.supportAccessDurationMinutes
         || DEFAULT_SUPPORT_ACCESS_DURATION_MINUTES,
