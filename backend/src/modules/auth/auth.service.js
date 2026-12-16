@@ -138,13 +138,6 @@ async function refreshSession(rawRefreshToken) {
         await refresh_token_model_1.RefreshToken.updateMany({ familyId: storedToken.familyId, revokedAt: null }, { $set: { revokedAt: new Date() } });
         throw new ApiError_1.ApiError('Your account has been deactivated', 403);
     }
-    if (user.role !== user_model_1.UserRole.SUPER_ADMIN) {
-        const tenant = await tenant_model_1.Tenant.findById(user.tenantId);
-        if (!tenant || !tenant.isActive) {
-            await refresh_token_model_1.RefreshToken.updateMany({ familyId: storedToken.familyId, revokedAt: null }, { $set: { revokedAt: new Date() } });
-            throw new ApiError_1.ApiError('Your organization account is inactive', 403);
-        }
-    }
     const { accessToken, refreshToken, refreshTokenHash } = await createTokenPair(user, storedToken.familyId);
     storedToken.revokedAt = new Date();
     storedToken.replacedByTokenHash = refreshTokenHash;

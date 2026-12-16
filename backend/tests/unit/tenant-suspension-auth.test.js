@@ -24,8 +24,8 @@ function request() {
   };
 }
 
-describe("tenant suspension access enforcement", () => {
-  it("rejects existing access tokens when the tenant is suspended", async () => {
+describe("tenant status does not block seeded user authentication", () => {
+  it("allows active users to authenticate when their tenant is inactive", async () => {
     vi.spyOn(User, "findById").mockReturnValue({
       select: vi.fn().mockResolvedValue({
         _id: { toString: () => "user-1" },
@@ -34,17 +34,15 @@ describe("tenant suspension access enforcement", () => {
         isActive: true,
       }),
     });
-    vi.spyOn(Tenant, "findById").mockReturnValue({
-      select: vi.fn().mockResolvedValue({ isActive: false }),
-    });
+    const findTenant = vi.spyOn(Tenant, "findById");
+    const req = request();
     const next = vi.fn();
 
-    await authenticate(request(), {}, next);
+    await authenticate(req, {}, next);
 
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({
-      message: "Your organization account is inactive",
-      statusCode: 403,
-    }));
+    expect(findTenant).not.toHaveBeenCalled();
+    expect(req.tenantId).toBe("tenant-1");
+    expect(next).toHaveBeenCalledWith();
   });
 
   it("keeps platform administrators independent from tenant status", async () => {

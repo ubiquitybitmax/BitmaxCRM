@@ -121,6 +121,10 @@ async function seedStaffAccounts() {
 
       console.log(`Created company: ${tenant.name}`);
     } else {
+      if (!tenant.isActive) {
+        tenant.isActive = true;
+        await tenant.save();
+      }
       console.log(`Using existing company: ${tenant.name}`);
     }
 

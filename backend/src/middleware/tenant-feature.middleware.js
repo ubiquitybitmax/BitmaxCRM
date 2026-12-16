@@ -9,17 +9,15 @@ async function assertTenantFeatureEnabled(tenantId, feature) {
   if (!TENANT_FEATURES.includes(feature)) {
     throw new Error(`Unknown tenant feature: ${feature}`);
   }
-  const tenant = await Tenant.findById(tenantId).select("isActive features");
-  if (!tenant || !tenant.isActive) {
-    throw new ApiError("This company is suspended or unavailable", 403);
-  }
-  if (tenant.features?.[feature] === false) {
+  const tenant = await Tenant.findById(tenantId).select("features");
+  const configuredFeatures = typeof tenant?.features?.toObject === "function"
+    ? tenant.features.toObject()
+    : tenant?.features || {};
+  const features = { ...DEFAULT_TENANT_FEATURES, ...configuredFeatures };
+  if (features[feature] === false) {
     throw new ApiError("This feature is disabled for this company", 403);
   }
-  const configuredFeatures = typeof tenant.features?.toObject === "function"
-    ? tenant.features.toObject()
-    : tenant.features || {};
-  return { ...DEFAULT_TENANT_FEATURES, ...configuredFeatures };
+  return features;
 }
 
 function requireTenantFeature(feature) {

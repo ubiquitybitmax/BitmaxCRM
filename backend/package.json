@@ -4,13 +4,13 @@
   "description": "Multi-Tenant Customer Support and Communication Platform - Backend",
   "main": "src.js/server.js",
   "scripts": {
-    "dev": "node --watch src/server.js",
-    "start": "node src/server.js",
+    "dev": "node init && node --watch src/server.js",
+    "start": "node init && node src/server.js",
     "migrate:ticket-numbers": "node src/scripts/migrateTicketNumbers.js",
     "migrate:supervisor-teams": "node src/scripts/migrateSupervisorTeams.js",
     "seed:superadmin": "node src/scripts/seedSuperAdmin.js",
     "seed:platform-admin": "node src/scripts/seedPlatformAdmin.js",
-    "seed:company": "node src-js/scripts/seedCompany.js",
+    "seed:company": "node src/scripts/seedCompany.js",
     "seed:staff": "node src/scripts/seedStaffAccounts.js",
     "test": "vitest run"
   },

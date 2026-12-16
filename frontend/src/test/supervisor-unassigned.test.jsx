@@ -20,6 +20,31 @@ import { AgentUnassigned } from '../pages/agent/Unassigned';
 afterEach(() => vi.clearAllMocks());
 
 describe('supervisor unassigned ticket assignment', () => {
+  it('disables assignment when the supervisor has no team agents', async () => {
+    services.unassigned.mockResolvedValue({
+      tickets: [{
+        id: 'ticket-1',
+        ticketNumber: 'TKT-101',
+        subject: 'Support request',
+        status: 'new',
+        priority: 'medium',
+        assignedAgentId: null,
+        createdAt: '2026-12-10T00:00:00.000Z',
+      }],
+    });
+    services.teamMembers.mockResolvedValue({ members: [] });
+
+    render(
+      <MemoryRouter>
+        <SupervisorUnassigned />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('option', { name: 'No team agents assigned' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Assign' })).toBeDisabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('labels real team agents and assigns the selected available agent', async () => {
     services.unassigned.mockResolvedValue({
       tickets: [{

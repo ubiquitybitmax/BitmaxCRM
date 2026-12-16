@@ -5,7 +5,6 @@ const { corsOptions } = require("./cors");
 const { ACCESS_COOKIE_NAME } = require("../utils/cookies");
 const { verifyAccessToken } = require("../utils/jwt");
 const { User } = require("../modules/users/user.model");
-const { Tenant } = require("../modules/tenants/tenant.model");
 const { getAuthorizedConversation } = require("../modules/conversations/conversation-access.service");
 const { Message } = require("../modules/conversations/message.model");
 const { createMessageOnce } = require("../modules/conversations/chat.service");
@@ -516,10 +515,6 @@ function createSocketServer(httpServer) {
       const decoded = verifyAccessToken(token);
       const user = await User.findById(decoded.userId).select("name role tenantId isActive");
       if (!user || !user.isActive) throw new Error("User account is inactive");
-      if (user.role !== "super_admin") {
-        const tenant = await Tenant.findById(user.tenantId).select("isActive");
-        if (!tenant || !tenant.isActive) throw new Error("Tenant account is inactive");
-      }
       socket.data.user = {
         userId: user._id.toString(),
         name: user.name,

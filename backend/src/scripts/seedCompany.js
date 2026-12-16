@@ -15,6 +15,10 @@ async function seedCompany() {
         await (0, db_1.connectDB)();
         const existing = await tenant_model_1.Tenant.findOne({ slug });
         if (existing) {
+            if (!existing.isActive) {
+                existing.isActive = true;
+                await existing.save();
+            }
             console.log('Company tenant already exists:');
             console.log(`  Name:     ${existing.name}`);
             console.log(`  Slug:     ${existing.slug}`);

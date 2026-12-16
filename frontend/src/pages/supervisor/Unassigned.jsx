@@ -50,7 +50,6 @@ export function SupervisorUnassigned() {
     const ticketId = String(ticket.id || ticket._id);
     const agentId = selectedAgents[ticketId];
     if (!agentId) {
-      setError('Select a team agent before assigning this ticket.');
       return;
     }
     setSavingTicketId(ticketId);
@@ -91,7 +90,13 @@ export function SupervisorUnassigned() {
                   value={selectedAgents[id] || ''}
                   onChange={(event) => setSelectedAgents((current) => ({ ...current, [id]: event.target.value }))}
                 >
-                  <option value="">Select an agent</option>
+                  <option value="">
+                    {members.length === 0
+                      ? 'No team agents assigned'
+                      : members.some((member) => member.status === 'available')
+                        ? 'Select an agent'
+                        : 'No available agents'}
+                  </option>
                   {members.map((member, index) => (
                     <option
                       key={member.id || member._id}
@@ -102,7 +107,18 @@ export function SupervisorUnassigned() {
                     </option>
                   ))}
                 </select>
-                <button className="btn-primary" type="button" disabled={savingTicketId === id} onClick={() => void assign(ticket)}>
+                <button
+                  className="btn-primary"
+                  type="button"
+                  disabled={
+                    savingTicketId === id ||
+                    !members.some((member) => (
+                      String(member.id || member._id) === selectedAgents[id] &&
+                      member.status === 'available'
+                    ))
+                  }
+                  onClick={() => void assign(ticket)}
+                >
                   {savingTicketId === id ? 'Assigning…' : 'Assign'}
                 </button>
               </span>

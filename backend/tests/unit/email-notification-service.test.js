@@ -220,6 +220,25 @@ describe("SMTP email service", () => {
     expect(findOneAndUpdate.mock.calls[2][1].$setOnInsert.type).toBe("agent_replied");
   });
 
+  it("uses default notification settings when the ticket tenant is missing", async () => {
+    const ticketId = mockNotificationModels();
+    vi.spyOn(Tenant, "findById").mockReturnValue({
+      select: vi.fn().mockResolvedValue(null),
+    });
+    const findOneAndUpdate = vi.spyOn(EmailNotification, "findOneAndUpdate")
+      .mockResolvedValue({ status: "pending" });
+
+    await enqueueCustomerNotification({
+      ticketId,
+      type: "ticket_assigned",
+      eventKey: "assigned",
+    });
+
+    expect(findOneAndUpdate).toHaveBeenCalledOnce();
+    expect(findOneAndUpdate.mock.calls[0][1].$setOnInsert.body)
+      .toContain("Support team: Customer Support");
+  });
+
   it("returns the already queued notification after a duplicate event race", async () => {
     const ticketId = mockNotificationModels();
     const existing = { _id: "existing-notification", status: "pending" };

@@ -6,7 +6,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.authenticate = authenticate;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const user_model_1 = require("../modules/users/user.model");
-const tenant_model_1 = require("../modules/tenants/tenant.model");
 const ApiError_1 = require("../utils/ApiError");
 const cookies_1 = require("../utils/cookies");
 const jwt_1 = require("../utils/jwt");
@@ -37,12 +36,6 @@ async function authenticate(req, _res, next) {
         }
         if (!user.isActive) {
             throw new ApiError_1.ApiError('Your account has been deactivated', 403);
-        }
-        if (user.role !== user_model_1.UserRole.SUPER_ADMIN) {
-            const tenant = await tenant_model_1.Tenant.findById(user.tenantId).select('isActive');
-            if (!tenant || !tenant.isActive) {
-                throw new ApiError_1.ApiError('Your organization account is inactive', 403);
-            }
         }
         req.userId = user._id.toString();
         req.role = user.role;

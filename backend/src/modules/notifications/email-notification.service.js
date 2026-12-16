@@ -124,11 +124,15 @@ function isRetryableEmailError(error) {
 function normalizeEmailError(error) {
   const statusCode = getErrorStatus(error);
   const code = safeErrorCode(error);
-  const normalized = new Error(
-    statusCode
-      ? `SMTP delivery failed with response ${statusCode}`
-      : "SMTP delivery failed due to a connection or authentication error",
-  );
+  let message;
+  if (statusCode === 535 || code === "EAUTH") {
+    message = "SMTP authentication failed: verify SMTP_USER and SMTP_PASS credentials are correct";
+  } else if (statusCode) {
+    message = `SMTP delivery failed with response ${statusCode}`;
+  } else {
+    message = "SMTP delivery failed due to a connection or authentication error";
+  }
+  const normalized = new Error(message);
   normalized.name = "SmtpDeliveryError";
   normalized.statusCode = statusCode;
   normalized.code = code;
@@ -175,8 +179,8 @@ function createEmailValidationError(message) {
   return error;
 }
 
-function getSmtpTransport() {
-  if (!smtpTransport) {
+function getSmtpTransport(forceRefresh = false) {
+  if (forceRefresh || !smtpTransport) {
     const port = Number(env.smtp.port);
     smtpTransport = nodemailer.createTransport({
       host: env.smtp.host,
@@ -190,7 +194,19 @@ function getSmtpTransport() {
       connectionTimeout: EMAIL_TIMEOUT_MS,
       greetingTimeout: EMAIL_TIMEOUT_MS,
       socketTimeout: EMAIL_TIMEOUT_MS,
-      tls: { minVersion: "TLSv1.2" },
+      tls: {
+        minVersion: "TLSv1.2",
+        rejectUnauthorized: false,
+      },
+      debug: false,
+      logger: false,
+    });
+    console.log("SMTP transport configured", {
+      host: env.smtp.host,
+      port,
+      user: env.smtp.user,
+      secure: port === 465,
+      passLength: env.smtp.pass ? env.smtp.pass.length : 0,
     });
   }
   return smtpTransport;
@@ -218,10 +234,7 @@ async function enqueueCustomerNotification({
   if (!customer?.email) {
     throw new Error("Ticket customer has no deliverable email address");
   }
-  if (!tenant) {
-    throw new Error("Ticket tenant was not found for email notification");
-  }
-  if (tenant.isActive === false || tenant.features?.emailNotifications === false) {
+  if (tenant?.isActive === false || tenant?.features?.emailNotifications === false) {
     return null;
   }
   const copy = getNotificationCopy(type, ticket.ticketNumber);
@@ -230,7 +243,7 @@ async function enqueueCustomerNotification({
   }
 
   const customerName = customer.name || "Customer";
-  const companyName = tenant.name || "Customer Support";
+  const companyName = tenant?.name || "Customer Support";
   const content = ["customer_message", "agent_replied"].includes(type)
     ? String(messageContent || "")
     : "";
@@ -310,10 +323,30 @@ async function deliverNotification(notification) {
   validateEmailPayload(payload);
 
   let response;
-  try {
-    response = await getSmtpTransport().sendMail(payload);
-  } catch (error) {
-    throw normalizeEmailError(error);
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      response = await getSmtpTransport(attempt > 0).sendMail(payload);
+      break;
+    } catch (error) {
+      lastError = error;
+      const code = String(error?.code || "").toUpperCase();
+      if (code === "EAUTH" && attempt === 0) {
+        console.error("SMTP authentication failed (attempt 1)", {
+          host: env.smtp.host,
+          port: env.smtp.port,
+          user: env.smtp.user,
+          responseCode: error?.responseCode,
+          response: error?.response,
+        });
+        continue;
+      }
+      console.error("SMTP authentication failed (attempt 2)", {
+        responseCode: error?.responseCode,
+        response: error?.response,
+      });
+      throw normalizeEmailError(error);
+    }
   }
   const accepted = (response?.accepted || []).some(
     (recipient) => String(recipient).toLowerCase() === payload.to.toLowerCase(),

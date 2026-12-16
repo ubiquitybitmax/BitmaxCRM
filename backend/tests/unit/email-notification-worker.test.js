@@ -151,6 +151,21 @@ describe("SMTP email notification worker", () => {
     );
   });
 
+  it("delivers queued email using default settings when the tenant document is missing", async () => {
+    mockClaim(createNotification());
+    vi.spyOn(Tenant, "findById").mockReturnValue({
+      select: vi.fn().mockResolvedValue(null),
+    });
+    const updateOne = vi.spyOn(EmailNotification, "updateOne")
+      .mockResolvedValue({ modifiedCount: 1 });
+    vi.spyOn(console, "info").mockImplementation(() => {});
+
+    await processOneNotification();
+
+    expect(smtpHarness.sendMail).toHaveBeenCalledOnce();
+    expect(updateOne.mock.calls[0][1].$set.status).toBe("sent");
+  });
+
   it("retries SMTP DNS failures with exponential backoff", async () => {
     smtpHarness.sendMail.mockRejectedValue({ code: "EDNS" });
     mockClaim(createNotification());

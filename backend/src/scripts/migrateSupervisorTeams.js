@@ -13,27 +13,49 @@ async function ensureSupervisorTeam(supervisor) {
     isActive: true,
   }).sort({ createdAt: 1 });
 
+  const activeSupervisorCount = await User.countDocuments({
+    tenantId: supervisor.tenantId,
+    role: UserRole.SUPERVISOR,
+    isActive: true,
+  });
+  const agents = await User.find({
+    tenantId: supervisor.tenantId,
+    role: UserRole.AGENT,
+    isActive: true,
+  }).select("_id");
+
   if (!teams.length) {
-    const activeSupervisorCount = await User.countDocuments({
-      tenantId: supervisor.tenantId,
-      role: UserRole.SUPERVISOR,
-      isActive: true,
-    });
     if (activeSupervisorCount !== 1) {
       throw new Error("Cannot create a default team when a tenant has multiple active supervisors");
     }
 
-    const agents = await User.find({
-      tenantId: supervisor.tenantId,
-      role: UserRole.AGENT,
-      isActive: true,
-    }).select("_id");
     teams = [await Team.create({
       name: "Support Team",
       tenantId: supervisor.tenantId,
       supervisorId: supervisor._id,
       agentIds: agents.map((agent) => agent._id),
     })];
+  } else if (activeSupervisorCount === 1) {
+    const assignedAgentIds = new Set(
+      teams.flatMap((team) => (team.agentIds || []).map((agentId) => String(agentId))),
+    );
+    const unassignedAgents = agents.filter((agent) => !assignedAgentIds.has(String(agent._id)));
+    if (unassignedAgents.length) {
+      const defaultTeam = teams.find((team) => team.name === "Support Team") || teams[0];
+      await Team.updateOne(
+        {
+          _id: defaultTeam._id,
+          tenantId: supervisor.tenantId,
+          supervisorId: supervisor._id,
+          isActive: true,
+        },
+        { $addToSet: { agentIds: { $each: unassignedAgents.map((agent) => agent._id) } } },
+      );
+      defaultTeam.agentIds = [
+        ...(defaultTeam.agentIds || []),
+        ...unassignedAgents.map((agent) => agent._id),
+      ];
+    }
   }
 
   const teamByAgent = new Map();

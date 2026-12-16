@@ -63,11 +63,7 @@ async function processOneNotification() {
 
   try {
     const tenant = await Tenant.findById(notification.tenantId).select("isActive features");
-    if (
-      !tenant ||
-      tenant.isActive === false ||
-      tenant.features?.emailNotifications === false
-    ) {
+    if (tenant?.isActive === false || tenant?.features?.emailNotifications === false) {
       await EmailNotification.updateOne(owned, {
         $set: {
           status: "cancelled",

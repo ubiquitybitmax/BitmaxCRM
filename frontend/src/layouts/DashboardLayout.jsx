@@ -4,6 +4,7 @@ import { Sidebar } from '../components/layout/Sidebar';
 import { Header } from '../components/layout/Header';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../hooks/useSocket';
+import { agentService } from '../services/support.service';
 
 function RealtimeAssignmentEvents({ role }) {
   const { socket } = useSocket();
@@ -70,7 +71,28 @@ export function DashboardLayout({ sidebarItems }) {
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [availability, setAvailability] = useState(user?.status === 'busy' ? 'busy' : 'active');
+  const [availability, setAvailability] = useState(
+    user?.status === 'busy' ? 'busy' : user?.status === 'available' ? 'active' : 'active',
+  );
+
+  useEffect(() => {
+    if (!user) return;
+    setAvailability(user.status === 'busy' ? 'busy' : 'active');
+  }, [user?.status]);
+
+  const toggleAvailability = async () => {
+    const nextAvailability = availability === 'active' ? 'busy' : 'active';
+    setAvailability(nextAvailability);
+    if (user?.role === 'agent') {
+      try {
+        await agentService.availability(nextAvailability === 'active' ? 'available' : 'busy');
+      } catch {
+        setAvailability((current) => current === nextAvailability
+          ? (nextAvailability === 'active' ? 'busy' : 'active')
+          : current);
+      }
+    }
+  };
 
   return (
     <div
@@ -103,7 +125,7 @@ export function DashboardLayout({ sidebarItems }) {
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
           availability={availability}
-          onToggleAvailability={() => setAvailability((current) => current === 'active' ? 'busy' : 'active')}
+          onToggleAvailability={() => { void toggleAvailability(); }}
         />
         <main className="dashboard-main">
           <Outlet context={{ availability }} />
